@@ -21,7 +21,7 @@ networks:
 
 containers:
   - name: pilot-agent-sim
-    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.8@sha256:0521bd5ab9cc695f61d65c79e144eb106dc60f12a0ee66d293a50d28f64c8522"
+    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.9@sha256:c915977fce4aa0c1d51d7b55c64cb5be5954bc62c4632716443eaa8518739f8b"
     read_only: true
     restart: on-failure
     # The image's own user, an ordinary one, and no capability. Each owner's process locks itself to its own folder
@@ -35,11 +35,11 @@ containers:
       - SEALED_KEY_SERVICE_URL: "https://202.58.148.146.bc.googleusercontent.com"
       # The only key service this enclave talks to: Google's attestation of the VM at that address must name this image
       # digest and the TLS key it answers with, before anything is sent to it.
-      - SEALED_KEY_SERVICE_IMAGE: "sha256:ca5430af72a22dc9519f92aeef01dc04d21bff765777804ae0920a743adf756f"
+      - SEALED_KEY_SERVICE_IMAGE: "sha256:cebcb57abad7c4458414b7dbc68b16c97d86be34877dd1d7b6d570cb20975c9e"
       - SEALED_ASSIGN_PUBLIC_KEY: "soMRBCUEQANnqwXQgvFTBb1ujkr3fvdSX48HKxt5Nv0="
       - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed"
       - PILOT_MODEL_BASE_URL: "https://inference.tinfoil.sh/v1"
-      - PILOT_MODEL: "gpt-oss-120b"
+      - PILOT_MODEL: "deepseek-v4-1-flash-1214" # any chat model of the router's catalog
       - TINFOIL_REPO: "tinfoilsh/confidential-model-router"
     secrets:
       - SEALED_GCS_KEY
