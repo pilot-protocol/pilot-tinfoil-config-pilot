@@ -7,4 +7,5 @@ can be cut off by the owner at any time.
 
 `tinfoil-config.yml` is measured; secrets are named, never stored. Releases are made by the **Tinfoil Release**
 workflow (Tinfoil's template, unchanged), which publishes each release's measurement as a Sigstore attestation.
-Verify a release with `gh attestation verify` as Tinfoil documents. The code is AGPL-3.0.
+Verify a release with `gh attestation verify` as Tinfoil documents. The image is private and its source is not published yet, so
+this shows that one known image runs, not what is in it.

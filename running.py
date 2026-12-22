@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Is what runs the latest release here?
 
-    python3 running.py [--repo OWNER/NAME] [--wait MINUTES] [FOLDER]
+    python3 running.py [--repo OWNER/NAME] [--wait MINUTES] [--remember FILE] [FOLDER]
 
 An enclave on Tinfoil can only prove itself while its release is its repository's latest one: the certificates a verifier
 needs are served for that release alone, so on any other one the enclave is refused by everybody after its next restart.
@@ -10,10 +10,14 @@ This asks the running service (its address is in tinfoil-config.yml or key-servi
   - an enclave: the measurement in its attestation report with the one its latest release publishes;
   - the key service: the image digest in its attestation token with the one in the latest release's key-service.json.
 
+With --remember, the key service is also held to what it said before, from outside its own project: the number of its ledger
+never goes down, and the line of releases.jsonl it goes by is one of this folder's and never an earlier one. FILE keeps both
+from one run to the next.
+
 It compares and does not verify signatures: the owners' devices do that. Exit 1: they differ, or the service gives no
 attestation. --wait allows for the minutes between publishing a release and deploying it. Standard library only.
 """
-import base64, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
+import base64, calendar, hashlib, json, os, pathlib, re, secrets, ssl, sys, time, urllib.error, urllib.request
 
 args = sys.argv[1:]
 
@@ -84,7 +88,39 @@ def compare(repo, folder):
     return True, f"{url} runs the latest release, {tag} ({have})"
 
 
+def recent(alert):
+    """An alert stays on for three days; it fails this check while it is new. One with no time is about now."""
+    try:
+        return time.time() - calendar.timegm(time.strptime(alert.split(" ")[-1], "%Y-%m-%dT%H:%MZ")) < 3 * 3600
+    except ValueError:
+        return True
+
+
+def held(folder, memory):
+    """(good, what to print): the key service's ledger and release line against the last ones seen."""
+    url = json.loads((folder / "key-service.json").read_text())["address"]
+    said = dict(l.split(": ", 1) for l in get(f"{url}/healthz", insecure=True).decode().splitlines() if ": " in l)
+    last = json.loads(memory.read_text()) if memory.exists() else {}
+    if "ledger" not in said:
+        return not last, f"{url} names no ledger" + (f"; it was {last['ledger']}" if last else "")
+    ledger, (seq, _, head) = int(said["ledger"]), said["releases"].partition(" ")
+    seq, notes = int(seq), []
+    lines = (folder / "releases.jsonl").read_bytes().splitlines()
+    if ledger < last.get("ledger", 0) or said.get("alert", "").startswith("ledger"):
+        notes.append(f"the ledger went back: {said.get('alert', '')} it is {ledger}, and was {last.get('ledger', 0)}")
+    if seq < last.get("releases", 0):
+        notes.append(f"the release file went back: line {seq}, and was {last['releases']}")
+    if 0 < seq <= len(lines) and hashlib.sha256(re.fullmatch(rb'\{"entry":(\{[^{}]*\}),"sigs":.*\}', lines[seq - 1])[1]).hexdigest() != head:
+        notes.append(f"it goes by another line {seq} than this repository's")
+    memory.write_text(json.dumps({"ledger": max(ledger, last.get("ledger", 0)), "releases": max(seq, last.get("releases", 0))}))
+    alert = f"audit: {said.get('audit')}" + (f" ({said['alert']})" if "alert" in said else "")
+    if said.get("audit") not in ("ok", "pending") and recent(said.get("alert", "")):
+        notes.append(alert)
+    return not notes, "; ".join(notes) or f"ledger {ledger}, release line {seq}: nothing went back; {alert}"
+
+
 def main():
+    memory = option("--remember", "")
     repo = option("--repo", os.environ.get("GITHUB_REPOSITORY", ""))
     end = time.time() + 60 * float(option("--wait", "0"))
     folder = pathlib.Path(args[0] if args else ".")
@@ -98,6 +134,10 @@ def main():
     print(text)
     if not same:
         print("Deploy the latest release, or make the running one the latest again: gh release edit TAG --latest")
+    if memory:
+        good, text = held(folder, pathlib.Path(memory))
+        print(text)
+        same = same and good
     sys.exit(0 if same else 1)
 
 
