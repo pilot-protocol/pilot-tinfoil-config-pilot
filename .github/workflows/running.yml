@@ -1,0 +1,27 @@
+name: What runs is the latest release
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      wait:
+        description: 'Minutes to wait for the deployment'
+        default: '30'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  running:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6.0.1
+      - name: Compare
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WAIT: ${{ inputs.wait || '20' }}
+        run: python3 running.py --wait "$WAIT"
