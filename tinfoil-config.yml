@@ -1,3 +1,8 @@
+# A TEST RELEASE of the agent enclave: the same image as the real one,
+# for tests and reviews of the deployed system with invented owners and invented messages. It gets keys only for owners whose
+# name starts with usr_sim_, only by the test assignment key below, which counts for nothing else, and only while the public
+# release file allows it; the owners' apps refuse it.
+#
 # The Pilot enclave: the owners' agent runtime, a member of each owner's device set that reads only what the owner
 # granted, drafting through Tinfoil's attested inference. Separate from the connector enclave: its own image, its own
 # measurement, its own keys. Every literal below is measured; secrets are not.
@@ -15,7 +20,7 @@ networks:
     egress: open
 
 containers:
-  - name: pilot-agent
+  - name: pilot-agent-sim
     image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.7@sha256:d6101c6c331d763f1a051c6017a376991e6c74be6b901b335e1cd3ce8d502168"
     read_only: true
     restart: on-failure
@@ -26,12 +31,12 @@ containers:
     networks:
       - out
     env:
-      - SEALED_PUBLIC_URL: "https://pilot-agent.vulture-labs.containers.tinfoil.dev"
+      - SEALED_PUBLIC_URL: "https://pilot-agent-sim.vulture-labs.containers.tinfoil.dev"
       - SEALED_KEY_SERVICE_URL: "https://202.58.148.146.bc.googleusercontent.com"
       # The only key service this enclave talks to: Google's attestation of the VM at that address must name this image
       # digest and the TLS key it answers with, before anything is sent to it.
       - SEALED_KEY_SERVICE_IMAGE: "sha256:39447966f7b12b3633ca89c7aff5c9118f7853ec0a2a588920035feaf57b15ab"
-      - SEALED_ASSIGN_PUBLIC_KEY: "h9J6Bkblflr2oWgG2/pmyMc0ACTBhVA8nSL+GIZftfY="
+      - SEALED_ASSIGN_PUBLIC_KEY: "soMRBCUEQANnqwXQgvFTBb1ujkr3fvdSX48HKxt5Nv0="
       - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed"
       - PILOT_MODEL_BASE_URL: "https://inference.tinfoil.sh/v1"
       - PILOT_MODEL: "gpt-oss-120b"
