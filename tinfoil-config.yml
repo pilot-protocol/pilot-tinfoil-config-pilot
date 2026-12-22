@@ -1,0 +1,51 @@
+# The Pilot enclave: the owners' agent runtime, a member of each owner's device set that reads only what the owner
+# granted, drafting through Tinfoil's attested inference. Separate from the connector enclave: its own image, its own
+# measurement, its own keys. Every literal below is measured; secrets are not.
+cvm-version: 0.14.7
+cpus: 2
+memory: 8192
+
+networks:
+  out:
+    egress: allowlist
+    allow:
+      - inference.tinfoil.sh          # the model, whose attestation this enclave verifies
+      - api.github.com                # the router's release provenance, when its attestation carries none
+      - 202.58.148.146.bc.googleusercontent.com   # the key service (its reserved address)
+      - storage.googleapis.com        # sealed state (ciphertext only)
+      - oauth2.googleapis.com
+
+containers:
+  - name: pilot-agent
+    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.0@sha256:29c41f3ff31fff3213362c116db0104845b8cbe2cfa929323e9c5260f4aae180"
+    read_only: true
+    restart: on-failure
+    user: "0:0"
+    cap_add:
+      - SETUID
+      - SETGID
+      - KILL
+    tmpfs:
+      /run/sealed: "size=2g,mode=1733"
+    networks:
+      - out
+    env:
+      - SEALED_PUBLIC_URL: "https://pilot-agent.vulture-labs.containers.tinfoil.dev"
+      - SEALED_KEY_SERVICE_URL: "https://202.58.148.146.bc.googleusercontent.com"
+      # The only key service this enclave talks to: Google's attestation of the VM at that address must name this image
+      # digest and the TLS key it answers with, before anything is sent to it.
+      - SEALED_KEY_SERVICE_IMAGE: "sha256:2e38532f7328d467be3a2a9f23a6cffd3d7e3166c7a512c8b45a1715803fc0ba"
+      - SEALED_ASSIGN_PUBLIC_KEY: "h9J6Bkblflr2oWgG2/pmyMc0ACTBhVA8nSL+GIZftfY="
+      - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed"
+      - PILOT_MODEL_BASE_URL: "https://inference.tinfoil.sh/v1"
+      - PILOT_MODEL: "gpt-oss-120b"
+      - TINFOIL_REPO: "tinfoilsh/confidential-model-router"
+    secrets:
+      - SEALED_GCS_KEY
+      - PILOT_MODEL_KEY
+
+shim:
+  upstream-port: 8080
+  paths:
+    - /healthz
+    - /v1/sealed/*
