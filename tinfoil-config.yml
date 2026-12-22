@@ -16,7 +16,7 @@ networks:
 
 containers:
   - name: pilot-agent
-    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.7@sha256:d6101c6c331d763f1a051c6017a376991e6c74be6b901b335e1cd3ce8d502168"
+    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.8@sha256:0521bd5ab9cc695f61d65c79e144eb106dc60f12a0ee66d293a50d28f64c8522"
     read_only: true
     restart: on-failure
     # The image's own user, an ordinary one, and no capability. Each owner's process locks itself to its own folder
@@ -30,7 +30,7 @@ containers:
       - SEALED_KEY_SERVICE_URL: "https://202.58.148.146.bc.googleusercontent.com"
       # The only key service this enclave talks to: Google's attestation of the VM at that address must name this image
       # digest and the TLS key it answers with, before anything is sent to it.
-      - SEALED_KEY_SERVICE_IMAGE: "sha256:39447966f7b12b3633ca89c7aff5c9118f7853ec0a2a588920035feaf57b15ab"
+      - SEALED_KEY_SERVICE_IMAGE: "sha256:ca5430af72a22dc9519f92aeef01dc04d21bff765777804ae0920a743adf756f"
       - SEALED_ASSIGN_PUBLIC_KEY: "h9J6Bkblflr2oWgG2/pmyMc0ACTBhVA8nSL+GIZftfY="
       - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed"
       - PILOT_MODEL_BASE_URL: "https://inference.tinfoil.sh/v1"
