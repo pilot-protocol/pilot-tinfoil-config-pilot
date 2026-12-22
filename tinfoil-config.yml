@@ -1,7 +1,7 @@
 # The Pilot enclave: the owners' agent runtime, a member of each owner's device set that reads only what the owner
 # granted, drafting through Tinfoil's attested inference. Separate from the connector enclave: its own image, its own
 # measurement, its own keys. Every literal below is measured; secrets are not.
-cvm-version: 0.14.7
+cvm-version: 0.14.21 # the newest 0.14 (GitHub releases take a 0.14); 0.14.9 and older cannot pull a private image
 cpus: 2
 memory: 8192
 
