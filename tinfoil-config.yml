@@ -17,14 +17,11 @@ networks:
 
 containers:
   - name: pilot-agent
-    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.0@sha256:29c41f3ff31fff3213362c116db0104845b8cbe2cfa929323e9c5260f4aae180"
+    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.0@sha256:be8d36ca38988d987f90c5c2b645d6e95b283d3319f20138993cd9bd7412f5b4"
     read_only: true
     restart: on-failure
-    user: "0:0"
-    cap_add:
-      - SETUID
-      - SETGID
-      - KILL
+    # The image's own user, an ordinary one, and no capability. Each owner's process locks itself to its own folder
+    # (Landlock) before it does anything, and the container serves only after checking that this holds.
     tmpfs:
       /run/sealed: "size=2g,mode=1733"
     networks:
@@ -34,7 +31,7 @@ containers:
       - SEALED_KEY_SERVICE_URL: "https://202.58.148.146.bc.googleusercontent.com"
       # The only key service this enclave talks to: Google's attestation of the VM at that address must name this image
       # digest and the TLS key it answers with, before anything is sent to it.
-      - SEALED_KEY_SERVICE_IMAGE: "sha256:2e38532f7328d467be3a2a9f23a6cffd3d7e3166c7a512c8b45a1715803fc0ba"
+      - SEALED_KEY_SERVICE_IMAGE: "sha256:57690d847326531062c7e42686449ebfd67d5be8094d61c57b0bec435e2177ac"
       - SEALED_ASSIGN_PUBLIC_KEY: "h9J6Bkblflr2oWgG2/pmyMc0ACTBhVA8nSL+GIZftfY="
       - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed"
       - PILOT_MODEL_BASE_URL: "https://inference.tinfoil.sh/v1"
