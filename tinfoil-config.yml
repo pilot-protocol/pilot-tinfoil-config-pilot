@@ -34,7 +34,7 @@ containers:
       - SEALED_ASSIGN_PUBLIC_KEY: "h9J6Bkblflr2oWgG2/pmyMc0ACTBhVA8nSL+GIZftfY="
       - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed"
       - PILOT_MODEL_BASE_URL: "https://inference.tinfoil.sh/v1"
-      - PILOT_MODEL: "gpt-oss-120b"
+      - PILOT_MODEL: "deepseek-v4-1-flash-1214" # any chat model of the router's catalog
       - TINFOIL_REPO: "tinfoilsh/confidential-model-router"
     secrets:
       - SEALED_GCS_KEY
