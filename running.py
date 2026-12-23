@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Is what runs the latest release here?
+"""Is what runs a release of this repository, and can it go on proving that?
 
     python3 running.py [--repo OWNER/NAME] [--wait MINUTES] [--remember FILE] [FOLDER]
 
-An enclave on Tinfoil can only prove itself while its release is its repository's latest one: the certificates a verifier
-needs are served for that release alone, so on any other one the enclave is refused by everybody after its next restart.
+An enclave on Tinfoil proves itself with, among others, a statement of Tinfoil's that its release was fresh ("freshness witness").
+One is made while the release is its repository's latest on GitHub, and is good for seven days. Tinfoil makes the next one after
+five, for as long as it is the latest: one that stopped being it goes on until its last one ends, and one that never was cannot
+be verified at all.
 This asks the running service (its address is in tinfoil-config.yml or key-service.json) what it is, and compares:
 
-  - an enclave: the measurement in its attestation report with the one its latest release publishes;
+  - an enclave: the measurement in its attestation report with the one published by the release it names, which must be good for
+    ENOUGH more days (less means that a renewal is hours late) and stand in the public release file, not revoked;
   - the key service: the image digest in its attestation token with the one in the latest release's key-service.json.
 
 With --remember, the key service is also held to what it said before, from outside its own project: the number of its ledger
@@ -41,18 +44,58 @@ def get(url, insecure=False):
         return r.read()
 
 
-def latest(repo, asset):
-    """The latest release's tag and one of its files."""
-    rel = json.loads(get(f"https://api.github.com/repos/{repo}/releases/latest"))
+WITNESS = "tinfoilsh/freshness-witness"
+RELEASES = "https://raw.githubusercontent.com/pilot-protocol/pilot-tinfoil-config-keys/main/releases.jsonl"
+GOOD_FOR = 7 * 86400
+ENOUGH = 1.75
+
+
+def release(repo, tag, asset):
+    """A release's tag and one of its files. tag None: the latest."""
+    rel = json.loads(get(f"https://api.github.com/repos/{repo}/releases/" + (f"tags/{tag}" if tag else "latest")))
     for a in rel["assets"]:
         if a["name"] == asset:
             return rel["tag_name"], json.loads(get(a["browser_download_url"]))
     raise LookupError(f"{repo} {rel['tag_name']} has no {asset}")
 
 
+def latest(repo, asset):
+    return release(repo, None, asset)
+
+
+def fresh(repo, tag):
+    """How many seconds longer Tinfoil's newest statement for a release is good; 0 when there is none."""
+    rel = json.loads(get(f"https://api.github.com/repos/{repo}/releases/tags/{tag}"))
+    url = next(a["browser_download_url"] for a in rel["assets"] if a["name"] == "tinfoil-deployment.json")
+    digest = hashlib.sha256(get(url)).hexdigest()
+    try:
+        found = json.loads(get(f"https://api.github.com/repos/{WITNESS}/attestations/sha256:{digest}?per_page=100"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return 0
+        raise
+    at = [int(l["integratedTime"]) for a in found["attestations"] for l in (a.get("bundle") or {}).get("verificationMaterial", {}).get("tlogEntries", [])]
+    return max(0, max(at, default=0) + GOOD_FOR - time.time())
+
+
+def approved(measurement):
+    """Whether the public release file allows a measurement now."""
+    said = [e for e in (json.loads(l)["entry"] for l in get(RELEASES).splitlines()) if e.get("measurement") == measurement]
+    return bool(said) and said[-1]["action"] == "allow"
+
+
+def document(url):
+    return json.loads(get(f"{url}/.well-known/tinfoil-attestation?nonce={secrets.token_hex(32)}"))
+
+
+def named(url):
+    """The release the enclave says it is."""
+    return next(c["data"]["tag"] for c in document(url)["collateral"] if c["id"] == "code")
+
+
 def enclave(url):
     """The launch measurement the enclave's report names."""
-    doc = json.loads(get(f"{url}/.well-known/tinfoil-attestation?nonce={secrets.token_hex(32)}"))
+    doc = document(url)
     report = base64.b64decode(doc["cpu_evidence"]["report_base64"])
     if len(report) != 1184:
         raise ValueError("not an SEV-SNP report")
@@ -71,14 +114,25 @@ def compare(repo, folder):
     config = folder / "tinfoil-config.yml"
     if config.exists():
         url = re.search(r'SEALED_PUBLIC_URL: "([^"]+)"', config.read_text())[1]
-        tag, rel = latest(repo, "tinfoil-deployment.json")
-        want, ask = rel["snp_measurement"], enclave
-    else:
-        url = json.loads((folder / "key-service.json").read_text())["address"]
-        tag, rel = latest(repo, "key-service.json")
-        want, ask = rel["image_digest"], key_service
+        try:
+            have, tag = enclave(url), named(url)
+        except urllib.error.HTTPError as e:
+            return False, f"{url} gives no attestation ({e.code})"
+        except (urllib.error.URLError, OSError) as e:
+            return False, f"{url} does not answer ({e})"
+        want, days = release(repo, tag, "tinfoil-deployment.json")[1]["snp_measurement"], fresh(repo, tag) / 86400
+        if have != want:
+            return False, f"{url} runs {have}\nthe release it names, {tag}, is {want}"
+        if not approved(have):
+            return False, f"{url} runs {tag} ({have}), which the public release file does not allow"
+        newest = latest(repo, "tinfoil-deployment.json")[0]
+        text = f"{url} runs {tag} ({have}), good for {days:.1f} more days" + ("" if newest == tag else f"; the latest release is {newest}")
+        return days >= ENOUGH, text
+    url = json.loads((folder / "key-service.json").read_text())["address"]
+    tag, rel = latest(repo, "key-service.json")
+    want = rel["image_digest"]
     try:
-        have = ask(url)
+        have = key_service(url)
     except urllib.error.HTTPError as e:
         return False, f"{url} gives no attestation ({e.code}); the latest release is {tag}"
     except (urllib.error.URLError, OSError) as e:
@@ -133,7 +187,8 @@ def main():
         time.sleep(30)
     print(text)
     if not same:
-        print("Deploy the latest release, or make the running one the latest again: gh release edit TAG --latest")
+        print("Few days left: Tinfoil has not renewed its statement for this release. Is it the latest (gh release edit TAG --latest)? If it is, ask for one in "
+              "Tinfoil's dashboard, under Containers. Otherwise deploy a release that releases.jsonl allows.")
     if memory:
         good, text = held(folder, pathlib.Path(memory))
         print(text)
