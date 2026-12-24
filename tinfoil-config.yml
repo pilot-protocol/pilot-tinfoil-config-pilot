@@ -16,7 +16,7 @@ networks:
 
 containers:
   - name: pilot-agent
-    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.11@sha256:5c0ee0cd48da0e47ed8dd75a1529171317d19f1c8d564b6a9d587784a3736f6f"
+    image: "us-central1-docker.pkg.dev/pilotcloud-3f1db/pilot-sealed/pilot-agent:v0.1.12@sha256:cacc0c60eea4ed2742349bd2281fb661162722d2f3b009a17ba639f64dec59f7"
     read_only: true
     restart: on-failure
     # The image's own user, an ordinary one, and no capability. Each owner's process locks itself to its own folder
@@ -30,7 +30,7 @@ containers:
       - SEALED_KEY_SERVICE_URL: "https://202.58.148.146.bc.googleusercontent.com"
       # The only key service this enclave talks to: Google's attestation of the VM at that address must name this image
       # digest and the TLS key it answers with, before anything is sent to it.
-      - SEALED_KEY_SERVICE_IMAGE: "sha256:ae2b40ca724aa26ab08531edb85a7058df433146f367d6091b8921c6eef59a98,sha256:bd6e6ae9c38e1cdc37264fb814535b3a2f56e7e8a76cc2a102e988bfb97148f3"
+      - SEALED_KEY_SERVICE_IMAGE: "sha256:bd6e6ae9c38e1cdc37264fb814535b3a2f56e7e8a76cc2a102e988bfb97148f3"
       - SEALED_ASSIGN_PUBLIC_KEY: "WGOnysK48klfY79OcPmfRYHPWEYMRHyLRnBt4AitgkA="
       - SEALED_GUEST_ASSIGN_KEY: "usr_try_:Q6lidnKNy9ud3cY+o2zKaqPkIh3S9UgzbYM+DzbDQCQ="
       - SEALED_STORE: "gs://pilotcloud-3f1db-pilot-sealed-us-west2"
